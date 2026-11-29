@@ -1,0 +1,59 @@
+# Clean Paste
+
+An [Omarchy](https://omarchy.org) shell plugin that cleans the links you copy and
+turns rich clipboard content into plain text.
+
+- **Clean links.** Copy `https://site.com/a?id=5&utm_source=x&fbclid=Ab` and the
+  clipboard becomes `https://site.com/a?id=5`. Tracking parameters (`utm_*`, `fbclid`,
+  `gclid`, `msclkid`, `igsh`, `si`, `mc_eid` and more) are removed; other parameters and
+  `#anchors` are kept.
+- **Plain text.** Right-click the bar icon, or run the IPC command below, to drop fonts,
+  colours and HTML from whatever is on the clipboard. Then paste as usual.
+- **Private.** No history, no network, no files written. It only reads the clipboard
+  and rewrites it with `wl-copy`.
+
+Only a single `http(s)` link is ever changed. Anything else you copy is left alone.
+
+## Install
+
+    omarchy plugin add https://github.com/VishnupiriyanV/omarchy-clean-paste.git --enable
+
+Remove with `omarchy plugin remove vishnupiriyanv.clean-paste`. Needs `wl-clipboard`
+(already part of Omarchy).
+
+## Use
+
+| Action | Result |
+|---|---|
+| Left-click the bar icon | Turn cleaning on or off |
+| Right-click the bar icon | Make the clipboard plain text |
+| Hover | Shows how many links were cleaned this session |
+
+## Settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `enabled` | on | Clean copied links |
+| `notify` | off | Desktop notification when a link was cleaned |
+| `extraParams` | empty | Extra parameter names to strip, comma separated |
+| `allowDomains` | empty | Sites that are never touched (includes subdomains) |
+
+## Key binding and IPC
+
+    omarchy-shell vishnupiriyanv.clean-paste plain    # clipboard -> plain text
+    omarchy-shell vishnupiriyanv.clean-paste toggle   # turn link cleaning on/off
+
+Example in `~/.config/hypr/bindings.lua`:
+
+    o.bind("SUPER + CTRL + SHIFT + V", "Copy as plain text", "omarchy-shell vishnupiriyanv.clean-paste plain")
+
+## Limits
+
+Omarchy's clipboard manager may record a link before it is cleaned. A site that needs
+a parameter that looks like tracking can be added to `allowDomains`.
+
+## Tests
+
+    node test.mjs
+
+MIT licensed.

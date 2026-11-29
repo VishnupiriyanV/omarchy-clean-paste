@@ -49,6 +49,43 @@ BarWidget {
     }
   }
 
+  // Plain text: re-copies only the text/plain part, which drops fonts, colours and HTML.
+  Process {
+    id: plainReadProc
+    command: ["wl-paste", "--no-newline", "--type", "text/plain"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (text.length === 0) return
+        var out = Clean.cleanUrl(text, root.extraList, root.allowList)
+        plainWriteProc.command = ["wl-copy", "--type", "text/plain", "--", out === null ? text : out]
+        plainWriteProc.running = true
+      }
+    }
+  }
+  Process {
+    id: plainWriteProc
+    onExited: notifyPlainProc.running = true
+  }
+  Process {
+    id: notifyPlainProc
+    command: ["notify-send", "-t", "1500", "Clean Paste", "Clipboard is now plain text. Paste as usual."]
+  }
+
+  IpcHandler {
+    target: "vishnupiriyanv.clean-paste"
+    function plain(): string { plainReadProc.running = true; return "ok" }
+    function toggle(): string { root.toggleEnabled(); return "ok" }
+  }
+
+  function toggleEnabled() {
+    if (!root.bar || !root.bar.shell) return
+    var cur = {}
+    var keys = ["enabled", "notify", "extraParams", "allowDomains"]
+    for (var i = 0; i < keys.length; i++) cur[keys[i]] = root.setting(keys[i], keys[i] === "enabled" ? true : (keys[i] === "notify" ? false : ""))
+    cur.enabled = !root.enabledNow
+    root.bar.shell.updateEntryInline(root.moduleName, cur)
+  }
+
   Process {
     id: notifyProc
     command: ["notify-send", "-t", "2000", "Clean Paste", "Removed tracking from the copied link"]
@@ -81,12 +118,10 @@ BarWidget {
     anchors.fill: parent
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
-    onClicked: if (root.bar && root.bar.shell) {
-      var cur = {}
-      var keys = ["enabled", "notify", "extraParams", "allowDomains"]
-      for (var i = 0; i < keys.length; i++) cur[keys[i]] = root.setting(keys[i], keys[i] === "enabled" ? true : (keys[i] === "notify" ? false : ""))
-      cur.enabled = !root.enabledNow
-      root.bar.shell.updateEntryInline(root.moduleName, cur)
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: function(mouse) {
+      if (mouse.button === Qt.RightButton) plainReadProc.running = true
+      else root.toggleEnabled()
     }
     onEntered: if (root.bar) root.bar.showTooltip(root, root.enabledNow
       ? "Clean Paste on — " + root.cleaned + " link(s) cleaned. Click to turn off." : "Clean Paste off. Click to turn on.")
