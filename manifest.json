@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "vishnupiriyanv.clean-paste",
+  "name": "Clean Paste",
+  "version": "0.1.0",
+  "author": "VishnupiriyanV",
+  "description": "Strips tracking parameters (utm_*, fbclid, gclid, si...) from links you copy. Nothing is stored.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Clean Paste",
+    "description": "Cleans tracking parameters from copied links. Click to turn on or off.",
+    "category": "Utilities",
+    "allowMultiple": false,
+    "defaults": {
+      "enabled": true,
+      "notify": false,
+      "extraParams": "",
+      "allowDomains": ""
+    },
+    "schema": [
+      { "key": "enabled", "type": "boolean", "label": "Clean copied links", "defaultValue": true },
+      { "key": "notify", "type": "boolean", "label": "Notify when a link is cleaned", "defaultValue": false },
+      { "key": "extraParams", "type": "string", "label": "Extra parameters to strip (comma separated)", "defaultValue": "" },
+      { "key": "allowDomains", "type": "string", "label": "Never touch these sites (comma separated)", "defaultValue": "" }
+    ]
+  }
+}
