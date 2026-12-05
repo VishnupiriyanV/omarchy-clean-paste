@@ -233,6 +233,16 @@ BarWidget {
           onClicked: root.saveSettings(root.defaultsMap)
         }
       }
+
+      Text {
+        width: parent.width
+        wrapMode: Text.WordWrap
+        textFormat: Text.PlainText
+        text: "Shortcut: Super + Ctrl + Shift + V copies as plain text (add it to bindings.lua, see the README)"
+        color: Qt.darker(root.bar.foreground, 1.4)
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.caption
+      }
     }
   }
 }
