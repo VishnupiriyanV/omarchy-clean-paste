@@ -75,16 +75,22 @@ BarWidget {
     target: "vishnupiriyanv.clean-paste"
     function plain(): string { plainReadProc.running = true; return "ok" }
     function toggle(): string { root.toggleEnabled(); return "ok" }
+    function settings(): string { root.popupOpen = !root.popupOpen; return "ok" }
   }
 
-  function toggleEnabled() {
+  readonly property var defaultsMap: ({ enabled: true, notify: false, extraParams: "", allowDomains: "" })
+  property bool popupOpen: false
+  function close() { popupOpen = false }
+
+  // Saves one or more options on this widget's entry in shell.json.
+  function saveSettings(patch) {
     if (!root.bar || !root.bar.shell) return
     var cur = {}
-    var keys = ["enabled", "notify", "extraParams", "allowDomains"]
-    for (var i = 0; i < keys.length; i++) cur[keys[i]] = root.setting(keys[i], keys[i] === "enabled" ? true : (keys[i] === "notify" ? false : ""))
-    cur.enabled = !root.enabledNow
+    for (var k in defaultsMap) cur[k] = root.setting(k, defaultsMap[k])
+    for (var p in patch) cur[p] = patch[p]
     root.bar.shell.updateEntryInline(root.moduleName, cur)
   }
+  function toggleEnabled() { saveSettings({ enabled: !enabledNow }) }
 
   Process {
     id: notifyProc
@@ -120,11 +126,113 @@ BarWidget {
     cursorShape: Qt.PointingHandCursor
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     onClicked: function(mouse) {
-      if (mouse.button === Qt.RightButton) plainReadProc.running = true
-      else root.toggleEnabled()
+      if (mouse.button === Qt.RightButton) root.toggleEnabled()
+      else root.popupOpen = !root.popupOpen
     }
     onEntered: if (root.bar) root.bar.showTooltip(root, root.enabledNow
-      ? "Clean Paste on — " + root.cleaned + " link(s) cleaned. Click to turn off." : "Clean Paste off. Click to turn on.")
+      ? "Clean Paste on — " + root.cleaned + " link(s) cleaned. Click to turn off." : "Clean Paste off. Right-click to turn on.")
     onExited: if (root.bar) root.bar.hideTooltip(root)
+  }
+
+  PopupCard {
+    id: popup
+    anchorItem: root
+    bar: root.bar
+    owner: root
+    open: root.popupOpen
+    contentWidth: popup.fittedContentWidth(Style.space(300))
+    contentHeight: popup.fittedContentHeight(col.implicitHeight)
+
+    Column {
+      id: col
+      width: parent.width
+      spacing: Style.space(10)
+
+      Text {
+        textFormat: Text.PlainText
+        text: "Clean Paste"
+        color: root.bar.foreground
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.subtitle
+        font.bold: true
+      }
+      Text {
+        width: parent.width
+        wrapMode: Text.WordWrap
+        textFormat: Text.PlainText
+        text: root.cleaned + " link(s) cleaned since the shell started"
+        color: Qt.darker(root.bar.foreground, 1.4)
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.caption
+      }
+
+      Toggle {
+        width: parent.width
+        label: "Clean copied links"
+        description: "Remove utm_*, fbclid, gclid and similar"
+        foreground: root.bar.foreground
+        fontFamily: root.bar.fontFamily
+        checked: root.enabledNow
+        onClicked: root.saveSettings({ enabled: !root.enabledNow })
+      }
+      Toggle {
+        width: parent.width
+        label: "Notify when cleaned"
+        description: "Desktop notification for each link"
+        foreground: root.bar.foreground
+        fontFamily: root.bar.fontFamily
+        checked: root.notifyOn
+        onClicked: root.saveSettings({ notify: !root.notifyOn })
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: "Extra parameters to strip"
+        color: root.bar.foreground
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.caption
+      }
+      TextField {
+        width: parent.width
+        text: String(root.setting("extraParams", ""))
+        placeholderText: "ref, campaign"
+        foreground: root.bar.foreground
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.body
+        onEditingFinished: root.saveSettings({ extraParams: text })
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: "Never touch these sites"
+        color: root.bar.foreground
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.caption
+      }
+      TextField {
+        width: parent.width
+        text: String(root.setting("allowDomains", ""))
+        placeholderText: "example.com, shop.example"
+        foreground: root.bar.foreground
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.body
+        onEditingFinished: root.saveSettings({ allowDomains: text })
+      }
+
+      Row {
+        spacing: Style.space(8)
+        Button {
+          text: "Copy as plain text"
+          tooltipText: "Drop fonts and colours from the clipboard"
+          foreground: root.bar.foreground
+          onClicked: plainReadProc.running = true
+        }
+        Button {
+          text: "Reset"
+          foreground: root.bar.foreground
+          onClicked: root.saveSettings(root.defaultsMap)
+        }
+      }
+    }
   }
 }

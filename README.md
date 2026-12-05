@@ -7,7 +7,7 @@ turns rich clipboard content into plain text.
   clipboard becomes `https://site.com/a?id=5`. Tracking parameters (`utm_*`, `fbclid`,
   `gclid`, `msclkid`, `igsh`, `si`, `mc_eid` and more) are removed; other parameters and
   `#anchors` are kept.
-- **Plain text.** Right-click the bar icon, or run the IPC command below, to drop fonts,
+- **Plain text.** Use the popup button, or run the IPC command below, to drop fonts,
   colours and HTML from whatever is on the clipboard. Then paste as usual.
 - **Private.** No history, no network, no files written. It only reads the clipboard
   and rewrites it with `wl-copy`.
@@ -27,11 +27,15 @@ Remove with `omarchy plugin remove vishnupiriyanv.clean-paste`. Needs `wl-clipbo
 
 | Action | Result |
 |---|---|
-| Left-click the bar icon | Turn cleaning on or off |
-| Right-click the bar icon | Make the clipboard plain text |
+| Left-click the bar icon | Open the settings popup |
+| Right-click the bar icon | Turn link cleaning on or off |
 | Hover | Shows how many links were cleaned this session |
 
 ## Settings
+
+Left-click the bar icon to open the popup:
+
+![Clean Paste settings popup](screenshots/settings.png)
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -40,10 +44,15 @@ Remove with `omarchy plugin remove vishnupiriyanv.clean-paste`. Needs `wl-clipbo
 | `extraParams` | empty | Extra parameter names to strip, comma separated |
 | `allowDomains` | empty | Sites that are never touched (includes subdomains) |
 
+The popup also has **Copy as plain text** and **Reset** buttons. The same options can be set
+from a terminal, for example `omarchy bar set vishnupiriyanv.clean-paste notify true --json`,
+or by editing the plugin's entry in `~/.config/omarchy/shell.json`.
+
 ## Key binding and IPC
 
     omarchy-shell vishnupiriyanv.clean-paste plain    # clipboard -> plain text
     omarchy-shell vishnupiriyanv.clean-paste toggle   # turn link cleaning on/off
+    omarchy-shell vishnupiriyanv.clean-paste settings # open or close the popup
 
 Add a key binding in `~/.config/hypr/bindings.lua` (this one is `SUPER + CTRL + SHIFT + V`):
 
