@@ -33,7 +33,11 @@ Remove with `omarchy plugin remove vishnupiriyanv.clean-paste`. Needs `wl-clipbo
 
 ## Settings
 
-Left-click the bar icon to open the popup. It has the two toggles, the two text fields, the
+Left-click the bar icon to open the popup:
+
+![Clean Paste settings popup](screenshots/settings.png)
+
+It has the two toggles, the two text fields, the
 plain-text and Reset buttons, and a reminder of the key binding.
 
 | Setting | Default | Meaning |
