@@ -9,7 +9,7 @@ turns rich clipboard content into plain text.
   `#anchors` are kept.
 - **Plain text.** Use the popup button, or run the IPC command below, to drop fonts,
   colours and HTML from whatever is on the clipboard. Then paste as usual.
-- **Private.** No history, no network, no files written. It only reads the clipboard
+- **Private.** No history, no network, nothing kept. It only reads the clipboard
   and rewrites it with `wl-copy`.
 
 ![Clean Paste in the bar, showing 3 links cleaned](screenshots/bar.png)
@@ -63,7 +63,7 @@ Add a key binding in `~/.config/hypr/bindings.lua` (this one is `SUPER + CTRL + 
 
 ## Limits
 
-Clipboard text is handled only up to 64 KB and a read gives up after 2 seconds; larger content is left alone. Text goes to `wl-copy` through stdin, never on the command line, and is written only if the clipboard still holds what was read. Omarchy's clipboard manager may record a link before it is cleaned. A site that needs
+Clipboard text is handled only up to 64 KB (counted in bytes) and a read gives up after 2 seconds; larger, failed or timed-out reads are left alone and never written back. Each read briefly uses a temporary file (at most 64 KB) in `$XDG_RUNTIME_DIR`, which is deleted right away. Text goes to `wl-copy` through stdin, never on the command line, and is written only if the clipboard still holds what was read. Omarchy's clipboard manager may record a link before it is cleaned. A site that needs
 a parameter that looks like tracking can be added to `allowDomains`.
 
 ## Tests

@@ -21,12 +21,31 @@ BarWidget {
   // ---- Clipboard cycle: read -> clean -> read again (verify) -> write ----
   // Reads are capped in size and time. Text is written through stdin, never as a
   // process argument, and only if the clipboard still holds what was read.
-  readonly property int maxChars: 65536
+  readonly property int maxBytes: 65536
   property string mode: ""          // "clean" or "plain" while a cycle runs
   property string pendingMode: ""   // a request that arrived during a cycle
   property string original: ""
   property string output: ""
-  readonly property var readCommand: ["sh", "-c", "timeout 2 wl-paste --no-newline --type text/plain | head -c " + (maxChars + 1)]
+  // The reader reports one of: ok (followed by the text), empty, big, fail. The size limit is
+  // measured in bytes and the exit status is wl-paste's own, so a truncated, timed-out or
+  // failed read can never be mistaken for a complete one.
+  readonly property string readScript: 'f=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/clean-paste.XXXXXX") || { echo fail; exit 0; }\n'
+    + 'trap \'rm -f "$f"\' EXIT\n'
+    + 'timeout 2 wl-paste --no-newline --type text/plain 2>/dev/null | head -c ' + (maxBytes + 1) + ' > "$f"\n'
+    + 'rc=${PIPESTATUS[0]}\n'
+    + 'n=$(wc -c < "$f")\n'
+    + 'if [ "$n" -gt ' + maxBytes + ' ]; then echo big\n'
+    + 'elif [ "$rc" -ne 0 ]; then echo fail\n'
+    + 'elif [ "$n" -eq 0 ]; then echo empty\n'
+    + 'else echo ok; cat "$f"; fi\n'
+  readonly property var readCommand: ["bash", "-c", readScript]
+
+  // Splits the reader's output into { ok, text }.
+  function parseRead(raw) {
+    var i = raw.indexOf("\n")
+    var status = i < 0 ? raw : raw.slice(0, i)
+    return { ok: status === "ok", text: i < 0 ? "" : raw.slice(i + 1) }
+  }
 
   // Starting a Process that is still shutting down is ignored, so retry until it is free.
   property var retryProc: null
@@ -86,11 +105,12 @@ BarWidget {
     command: root.readCommand
     stdout: StdioCollector {
       onStreamFinished: {
-        if (text.length === 0 || text.length > root.maxChars) { root.finish(); return }
-        var cleaned = Clean.cleanUrl(text, root.extraList, root.allowList)
-        if (root.mode === "clean" && (cleaned === null || cleaned === text)) { root.finish(); return }
-        root.original = text
-        root.output = cleaned === null ? text : cleaned
+        var r = root.parseRead(text)
+        if (!r.ok) { root.finish(); return }
+        var cleaned = Clean.cleanUrl(r.text, root.extraList, root.allowList)
+        if (root.mode === "clean" && (cleaned === null || cleaned === r.text)) { root.finish(); return }
+        root.original = r.text
+        root.output = cleaned === null ? r.text : cleaned
         root.launch(verifyProc)
       }
     }
@@ -102,7 +122,8 @@ BarWidget {
     command: root.readCommand
     stdout: StdioCollector {
       onStreamFinished: {
-        if (text !== root.original) { root.finish(); return }
+        var r = root.parseRead(text)
+        if (!r.ok || r.text !== root.original) { root.finish(); return }
         writeProc.stdinEnabled = true
         root.launch(writeProc)
       }
