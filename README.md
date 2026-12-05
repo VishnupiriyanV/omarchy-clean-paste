@@ -12,6 +12,8 @@ turns rich clipboard content into plain text.
 - **Private.** No history, no network, no files written. It only reads the clipboard
   and rewrites it with `wl-copy`.
 
+![Clean Paste in the bar, showing 3 links cleaned](screenshots/bar.png)
+
 Only a single `http(s)` link is ever changed. Anything else you copy is left alone.
 
 ## Install
@@ -43,7 +45,7 @@ Remove with `omarchy plugin remove vishnupiriyanv.clean-paste`. Needs `wl-clipbo
     omarchy-shell vishnupiriyanv.clean-paste plain    # clipboard -> plain text
     omarchy-shell vishnupiriyanv.clean-paste toggle   # turn link cleaning on/off
 
-Example in `~/.config/hypr/bindings.lua`:
+Add a key binding in `~/.config/hypr/bindings.lua` (this one is `SUPER + CTRL + SHIFT + V`):
 
     o.bind("SUPER + CTRL + SHIFT + V", "Copy as plain text", "omarchy-shell vishnupiriyanv.clean-paste plain")
 
