@@ -35,12 +35,15 @@ function cleanUrl(text, extra, allowDomains) {
   var s = String(text || "").trim()
   if (!/^https?:\/\/\S+$/i.test(s)) return null
 
-  var qIndex = s.indexOf("?")
-  if (qIndex < 0) return null
-  var hashIndex = s.indexOf("#", qIndex)
-  var base = s.slice(0, qIndex)
-  var query = s.slice(qIndex + 1, hashIndex < 0 ? s.length : hashIndex)
+  // The fragment starts at the first "#"; a "?" after it belongs to the fragment
+  // (for example a client-side route), never to the query string.
+  var hashIndex = s.indexOf("#")
+  var beforeHash = hashIndex < 0 ? s : s.slice(0, hashIndex)
   var hash = hashIndex < 0 ? "" : s.slice(hashIndex)
+  var qIndex = beforeHash.indexOf("?")
+  if (qIndex < 0) return null
+  var base = beforeHash.slice(0, qIndex)
+  var query = beforeHash.slice(qIndex + 1)
 
   var host = base.replace(/^https?:\/\//i, "").split("/")[0].split("@").pop().split(":")[0].replace(/^www\./, "").toLowerCase()
   for (var d = 0; d < allowDomains.length; d++) {

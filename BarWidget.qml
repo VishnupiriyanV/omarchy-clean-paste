@@ -14,58 +14,117 @@ BarWidget {
   readonly property var extraList: String(setting("extraParams", "")).split(",")
   readonly property var allowList: String(setting("allowDomains", "")).split(",")
   property int cleaned: 0
-  property string pendingClean: ""
 
   implicitWidth: row.implicitWidth + Style.space(14)
   implicitHeight: barSize
+
+  // ---- Clipboard cycle: read -> clean -> read again (verify) -> write ----
+  // Reads are capped in size and time. Text is written through stdin, never as a
+  // process argument, and only if the clipboard still holds what was read.
+  readonly property int maxChars: 65536
+  property string mode: ""          // "clean" or "plain" while a cycle runs
+  property string pendingMode: ""   // a request that arrived during a cycle
+  property string original: ""
+  property string output: ""
+  readonly property var readCommand: ["sh", "-c", "timeout 2 wl-paste --no-newline --type text/plain | head -c " + (maxChars + 1)]
+
+  // Starting a Process that is still shutting down is ignored, so retry until it is free.
+  property var retryProc: null
+  function launch(proc) {
+    if (proc.running) { retryProc = proc; retryTimer.restart() }
+    else proc.running = true
+  }
+  Timer {
+    id: retryTimer
+    interval: 40
+    onTriggered: if (root.retryProc) root.launch(root.retryProc)
+  }
+  // A cycle never needs more than a few seconds; if one hangs, drop it.
+  Timer {
+    id: watchdog
+    interval: 6000
+    running: root.mode !== ""
+    onTriggered: {
+      readProc.running = false
+      verifyProc.running = false
+      writeProc.running = false
+      root.retryProc = null
+      root.mode = ""
+      root.pendingMode = ""
+    }
+  }
+
+  function begin(m) {
+    if (mode !== "") {
+      pendingMode = (pendingMode === "plain" || m === "plain") ? "plain" : "clean"
+      return
+    }
+    mode = m
+    launch(readProc)
+  }
+  function finish() {
+    mode = ""
+    original = ""
+    output = ""
+    if (pendingMode !== "") {
+      var m = pendingMode
+      pendingMode = ""
+      begin(m)
+    }
+  }
 
   // Wakes up on every clipboard change; the content itself is read by readProc.
   Process {
     id: watchProc
     running: root.enabledNow
     command: ["wl-paste", "--type", "text/plain", "--watch", "echo", "changed"]
-    stdout: SplitParser { onRead: function() { if (!readProc.running) readProc.running = true } }
+    stdout: SplitParser { onRead: function() { root.begin("clean") } }
   }
 
   Process {
     id: readProc
-    command: ["wl-paste", "--no-newline", "--type", "text/plain"]
+    command: root.readCommand
     stdout: StdioCollector {
       onStreamFinished: {
+        if (text.length === 0 || text.length > root.maxChars) { root.finish(); return }
         var cleaned = Clean.cleanUrl(text, root.extraList, root.allowList)
-        if (cleaned === null || cleaned === text) return
-        root.pendingClean = cleaned
-        writeProc.command = ["wl-copy", "--type", "text/plain", "--", cleaned]
-        writeProc.running = true
+        if (root.mode === "clean" && (cleaned === null || cleaned === text)) { root.finish(); return }
+        root.original = text
+        root.output = cleaned === null ? text : cleaned
+        root.launch(verifyProc)
+      }
+    }
+  }
+
+  // Second read right before writing: skip the write if the clipboard changed meanwhile.
+  Process {
+    id: verifyProc
+    command: root.readCommand
+    stdout: StdioCollector {
+      onStreamFinished: {
+        if (text !== root.original) { root.finish(); return }
+        writeProc.stdinEnabled = true
+        root.launch(writeProc)
       }
     }
   }
 
   Process {
     id: writeProc
+    stdinEnabled: true
+    command: ["wl-copy", "--type", "text/plain"]
+    onStarted: { write(root.output); stdinEnabled = false }
     onExited: {
-      root.cleaned += 1
-      if (root.notifyOn) notifyProc.running = true
+      if (root.mode === "clean") {
+        root.cleaned += 1
+        if (root.notifyOn) notifyProc.running = true
+      } else if (root.mode === "plain") {
+        notifyPlainProc.running = true
+      }
+      root.finish()
     }
   }
 
-  // Plain text: re-copies only the text/plain part, which drops fonts, colours and HTML.
-  Process {
-    id: plainReadProc
-    command: ["wl-paste", "--no-newline", "--type", "text/plain"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        if (text.length === 0) return
-        var out = Clean.cleanUrl(text, root.extraList, root.allowList)
-        plainWriteProc.command = ["wl-copy", "--type", "text/plain", "--", out === null ? text : out]
-        plainWriteProc.running = true
-      }
-    }
-  }
-  Process {
-    id: plainWriteProc
-    onExited: notifyPlainProc.running = true
-  }
   Process {
     id: notifyPlainProc
     command: ["notify-send", "-t", "1500", "Clean Paste", "Clipboard is now plain text. Paste as usual."]
@@ -73,7 +132,7 @@ BarWidget {
 
   IpcHandler {
     target: "vishnupiriyanv.clean-paste"
-    function plain(): string { plainReadProc.running = true; return "ok" }
+    function plain(): string { root.begin("plain"); return "ok" }
     function toggle(): string { root.toggleEnabled(); return "ok" }
     function settings(): string { root.popupOpen = !root.popupOpen; return "ok" }
   }
@@ -225,7 +284,7 @@ BarWidget {
           text: "Copy as plain text"
           tooltipText: "Drop fonts and colours from the clipboard"
           foreground: root.bar.foreground
-          onClicked: plainReadProc.running = true
+          onClicked: root.begin("plain")
         }
         Button {
           text: "Reset"

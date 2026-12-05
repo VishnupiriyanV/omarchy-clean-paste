@@ -63,7 +63,7 @@ Add a key binding in `~/.config/hypr/bindings.lua` (this one is `SUPER + CTRL + 
 
 ## Limits
 
-Omarchy's clipboard manager may record a link before it is cleaned. A site that needs
+Clipboard text is handled only up to 64 KB and a read gives up after 2 seconds; larger content is left alone. Text goes to `wl-copy` through stdin, never on the command line, and is written only if the clipboard still holds what was read. Omarchy's clipboard manager may record a link before it is cleaned. A site that needs
 a parameter that looks like tracking can be added to `allowDomains`.
 
 ## Tests
